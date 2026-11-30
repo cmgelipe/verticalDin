@@ -182,49 +182,10 @@ public class Fragmentador {
                     return false;
                 }
 
-                //Registrar datos en xamana
-                System.out.println("registra en xamana");
-                xamanaAcc = new AccesoDatosMy();
-                String idFragmento = "";
-                String idSitio = "";
-                if (xamanaAcc.conectar()) {
-                    //id del sitio
-                    ArrayList arr2 = null;
-                    arr2 = xamanaAcc.ejecutarConsulta("select id_sitio from Sitio where direccion='" + accDestino.ip + "'");
-                    if (this.isNullorEmpty(arr2)) {
-                        xamanaAcc.ejecutarComando("insert into Sitio (direccion) values('" + accDestino.ip + "')");
-                        idSitio = "" + ((ArrayList) xamanaAcc.ejecutarConsulta("Select LAST_INSERT_ID()").get(0)).get(0);
-                    } else {
-                        idSitio = "" + ((ArrayList) arr2.get(0)).get(0);
-                    }
-                    if (this.fragmentacionCBIR) {
-                        xamanaAcc.ejecutarComando("insert into Fragmento(nombre, id_tabla, id_sitio, noperaciones, ndesempenio, isCBIR) value ('"
-                                + this.sTablaOrigen + "_f" + this.nFragmento + "', " + this.datosBD.getTabla().getIdTabla()
-                                + ", " + idSitio + ",0,0,1)");
-                        idFragmento = "" + ((ArrayList) xamanaAcc.ejecutarConsulta("Select LAST_INSERT_ID()").get(0)).get(0);
-
-                    } else {
-                        xamanaAcc.ejecutarComando("insert into Fragmento(nombre, id_tabla, id_sitio, noperaciones, ndesempenio, isCBIR) value ('"
-                                + this.sTablaOrigen + "_f" + this.nFragmento + "', " + this.datosBD.getTabla().getIdTabla()
-                                + ", " + idSitio + "," + this.noperaciones + "," + this.ndesempenio + ",0)");
-                        idFragmento = "" + ((ArrayList) xamanaAcc.ejecutarConsulta("Select LAST_INSERT_ID()").get(0)).get(0);
-                    }
-                    //Modificar atributos en xamana
-                    if (!this.isNullorEmpty(idFragmento)) {
-                        for (Atributo a : this.getAtts()) {
-                            if (!a.isPk()) {
-                                String sql = "update Atributo set id_tabla=NULL, id_fragmento=" + idFragmento + " where id_atributo=" + a.getIdAtributo();
-                                System.out.println(sql);
-                                xamanaAcc.ejecutarComando(sql);
-                                System.out.println("Atributo " + a.getNombre() + " actualizado a nuevo fragmento");
-                            }
-                        }
-                        xamanaAcc.ejecutarComando("insert into Atributo (tipo,size,nom,id_fragmento,descriptor,multimedia,pk,id_tabla) values ('"
-                                + this.datosBD.getTabla().getAtributoLlave().getTipo() + "'," + this.datosBD.getTabla().getAtributoLlave().getTamanio() + ",'" + this.datosBD.getTabla().getAtributoLlave().getNombre() + "',"
-                                + idFragmento + ",0,0,1,null)");
-                    }
-                    xamanaAcc.desconectar();
-                }
+                //Nota: el registro en xamana (tabla Fragmento/Atributo) ya NO se
+                //hace aquí. Se movió a registrarEnXamanaMySQL(), que el llamador
+                //(Vigilante) invoca solo después de verificar TODOS los fragmentos
+                //del esquema, para no registrar ninguno si alguno falla.
 
                 //Eliminar atributos en tabla original
                 //Pendiente: primero eliminar relaciones de la tabla (foraneas)
@@ -245,6 +206,64 @@ public class Fragmentador {
                 new DataOutputStream(socket2.getOutputStream()).writeBoolean(true);
                 socket.close();
                 socket2.close();
+            }
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /**
+     * Registra en la base de XAMANA (tablas Fragmento/Atributo) el fragmento
+     * MySQL ya copiado y verificado. Se llama por separado de
+     * generarFragmentoMySQL(), después de confirmar que TODOS los fragmentos
+     * del esquema completo se verificaron (ver Vigilante.java).
+     */
+    boolean registrarEnXamanaMySQL() {
+        AccesoDatosMy accDestino = (AccesoDatosMy) this.destino;
+        try {
+            System.out.println("registra en xamana");
+            xamanaAcc = new AccesoDatosMy();
+            String idFragmento = "";
+            String idSitio = "";
+            if (xamanaAcc.conectar()) {
+                //id del sitio
+                ArrayList arr2 = null;
+                arr2 = xamanaAcc.ejecutarConsulta("select id_sitio from Sitio where direccion='" + accDestino.ip + "'");
+                if (this.isNullorEmpty(arr2)) {
+                    xamanaAcc.ejecutarComando("insert into Sitio (direccion) values('" + accDestino.ip + "')");
+                    idSitio = "" + ((ArrayList) xamanaAcc.ejecutarConsulta("Select LAST_INSERT_ID()").get(0)).get(0);
+                } else {
+                    idSitio = "" + ((ArrayList) arr2.get(0)).get(0);
+                }
+                if (this.fragmentacionCBIR) {
+                    xamanaAcc.ejecutarComando("insert into Fragmento(nombre, id_tabla, id_sitio, noperaciones, ndesempenio, isCBIR) value ('"
+                            + this.sTablaOrigen + "_f" + this.nFragmento + "', " + this.datosBD.getTabla().getIdTabla()
+                            + ", " + idSitio + ",0,0,1)");
+                    idFragmento = "" + ((ArrayList) xamanaAcc.ejecutarConsulta("Select LAST_INSERT_ID()").get(0)).get(0);
+
+                } else {
+                    xamanaAcc.ejecutarComando("insert into Fragmento(nombre, id_tabla, id_sitio, noperaciones, ndesempenio, isCBIR) value ('"
+                            + this.sTablaOrigen + "_f" + this.nFragmento + "', " + this.datosBD.getTabla().getIdTabla()
+                            + ", " + idSitio + "," + this.noperaciones + "," + this.ndesempenio + ",0)");
+                    idFragmento = "" + ((ArrayList) xamanaAcc.ejecutarConsulta("Select LAST_INSERT_ID()").get(0)).get(0);
+                }
+                //Modificar atributos en xamana
+                if (!this.isNullorEmpty(idFragmento)) {
+                    for (Atributo a : this.getAtts()) {
+                        if (!a.isPk()) {
+                            String sql = "update Atributo set id_tabla=NULL, id_fragmento=" + idFragmento + " where id_atributo=" + a.getIdAtributo();
+                            System.out.println(sql);
+                            xamanaAcc.ejecutarComando(sql);
+                            System.out.println("Atributo " + a.getNombre() + " actualizado a nuevo fragmento");
+                        }
+                    }
+                    xamanaAcc.ejecutarComando("insert into Atributo (tipo,size,nom,id_fragmento,descriptor,multimedia,pk,id_tabla) values ('"
+                            + this.datosBD.getTabla().getAtributoLlave().getTipo() + "'," + this.datosBD.getTabla().getAtributoLlave().getTamanio() + ",'" + this.datosBD.getTabla().getAtributoLlave().getNombre() + "',"
+                            + idFragmento + ",0,0,1,null)");
+                }
+                xamanaAcc.desconectar();
             }
             return true;
         } catch (Exception e) {
@@ -328,49 +347,10 @@ public class Fragmentador {
                     return false;
                 }
 
-                //Registrar datos en xamana
-                System.out.println("registra en xamana");
-                xamanaAcc = new AccesoDatosMy();
-                String idFragmento = "";
-                String idSitio = "";
-                if (xamanaAcc.conectar()) {
-                    //id del sitio
-                    ArrayList arr2 = null;
-                    arr2 = xamanaAcc.ejecutarConsulta("select id_sitio from Sitio where direccion='" + accDestino.ip + "'");
-                    if (this.isNullorEmpty(arr2)) {
-                        xamanaAcc.ejecutarComando("insert into Sitio (direccion) values('" + accDestino.ip + "')");
-                        idSitio = "" + ((ArrayList) xamanaAcc.ejecutarConsulta("Select LAST_INSERT_ID()").get(0)).get(0);
-                    } else {
-                        idSitio = "" + ((ArrayList) arr2.get(0)).get(0);
-                    }
-                    if (this.fragmentacionCBIR) {
-                        xamanaAcc.ejecutarComando("insert into Fragmento(nombre, id_tabla, id_sitio, noperaciones, ndesempenio, isCBIR) value ('"
-                                + this.sTablaOrigen + "_f" + this.nFragmento + "', " + this.datosBD.getTabla().getIdTabla()
-                                + ", " + idSitio + ",0,0,1)");
-                        idFragmento = "" + ((ArrayList) xamanaAcc.ejecutarConsulta("Select LAST_INSERT_ID()").get(0)).get(0);
-
-                    } else {
-                        xamanaAcc.ejecutarComando("insert into Fragmento(nombre, id_tabla, id_sitio, noperaciones, ndesempenio, isCBIR) value ('"
-                                + this.sTablaOrigen + "_f" + this.nFragmento + "', " + this.datosBD.getTabla().getIdTabla()
-                                + ", " + idSitio + "," + this.noperaciones + "," + this.ndesempenio + ",0)");
-                        idFragmento = "" + ((ArrayList) xamanaAcc.ejecutarConsulta("Select LAST_INSERT_ID()").get(0)).get(0);
-                    }
-                    //Modificar atributos en xamana
-                    if (!this.isNullorEmpty(idFragmento)) {
-                        for (Atributo a : this.getAtts()) {
-                            if (!a.isPk()) {
-                                String sql = "update Atributo set id_tabla=NULL, id_fragmento=" + idFragmento + " where id_atributo=" + a.getIdAtributo();
-                                System.out.println(sql);
-                                xamanaAcc.ejecutarComando(sql);
-                                System.out.println("Atributo " + a.getNombre() + " actualizado a nuevo fragmento");
-                            }
-                        }
-                        xamanaAcc.ejecutarComando("insert into Atributo (tipo,size,nom,id_fragmento,descriptor,multimedia,pk,id_tabla) values ('"
-                                + this.datosBD.getTabla().getAtributoLlave().getTipo() + "'," + this.datosBD.getTabla().getAtributoLlave().getTamanio() + ",'" + this.datosBD.getTabla().getAtributoLlave().getNombre() + "',"
-                                + idFragmento + ",0,0,1,null)");
-                    }
-                    xamanaAcc.desconectar();
-                }
+                //Nota: el registro en xamana (tabla Fragmento/Atributo) ya NO se
+                //hace aquí. Se movió a registrarEnXamanaPost(), que el llamador
+                //(Vigilante) invoca solo después de verificar TODOS los fragmentos
+                //del esquema, para no registrar ninguno si alguno falla.
 
                 //Eliminar atributos en tabla original
                 //Pendiente: primero eliminar relaciones de la tabla (foraneas)
@@ -391,6 +371,64 @@ public class Fragmentador {
                 new DataOutputStream(socket2.getOutputStream()).writeBoolean(true);
                 socket.close();
                 socket2.close();
+            }
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /**
+     * Registra en la base de XAMANA (tablas Fragmento/Atributo) el fragmento
+     * PostgreSQL/Postgres-XL ya copiado y verificado. Se llama por separado
+     * de generarFragmentoPost(), después de confirmar que TODOS los
+     * fragmentos del esquema completo se verificaron (ver Vigilante.java).
+     */
+    boolean registrarEnXamanaPost() {
+        AccesoDatosPG accDestino = (AccesoDatosPG) this.destino;
+        try {
+            System.out.println("registra en xamana");
+            xamanaAcc = new AccesoDatosMy();
+            String idFragmento = "";
+            String idSitio = "";
+            if (xamanaAcc.conectar()) {
+                //id del sitio
+                ArrayList arr2 = null;
+                arr2 = xamanaAcc.ejecutarConsulta("select id_sitio from Sitio where direccion='" + accDestino.ip + "'");
+                if (this.isNullorEmpty(arr2)) {
+                    xamanaAcc.ejecutarComando("insert into Sitio (direccion) values('" + accDestino.ip + "')");
+                    idSitio = "" + ((ArrayList) xamanaAcc.ejecutarConsulta("Select LAST_INSERT_ID()").get(0)).get(0);
+                } else {
+                    idSitio = "" + ((ArrayList) arr2.get(0)).get(0);
+                }
+                if (this.fragmentacionCBIR) {
+                    xamanaAcc.ejecutarComando("insert into Fragmento(nombre, id_tabla, id_sitio, noperaciones, ndesempenio, isCBIR) value ('"
+                            + this.sTablaOrigen + "_f" + this.nFragmento + "', " + this.datosBD.getTabla().getIdTabla()
+                            + ", " + idSitio + ",0,0,1)");
+                    idFragmento = "" + ((ArrayList) xamanaAcc.ejecutarConsulta("Select LAST_INSERT_ID()").get(0)).get(0);
+
+                } else {
+                    xamanaAcc.ejecutarComando("insert into Fragmento(nombre, id_tabla, id_sitio, noperaciones, ndesempenio, isCBIR) value ('"
+                            + this.sTablaOrigen + "_f" + this.nFragmento + "', " + this.datosBD.getTabla().getIdTabla()
+                            + ", " + idSitio + "," + this.noperaciones + "," + this.ndesempenio + ",0)");
+                    idFragmento = "" + ((ArrayList) xamanaAcc.ejecutarConsulta("Select LAST_INSERT_ID()").get(0)).get(0);
+                }
+                //Modificar atributos en xamana
+                if (!this.isNullorEmpty(idFragmento)) {
+                    for (Atributo a : this.getAtts()) {
+                        if (!a.isPk()) {
+                            String sql = "update Atributo set id_tabla=NULL, id_fragmento=" + idFragmento + " where id_atributo=" + a.getIdAtributo();
+                            System.out.println(sql);
+                            xamanaAcc.ejecutarComando(sql);
+                            System.out.println("Atributo " + a.getNombre() + " actualizado a nuevo fragmento");
+                        }
+                    }
+                    xamanaAcc.ejecutarComando("insert into Atributo (tipo,size,nom,id_fragmento,descriptor,multimedia,pk,id_tabla) values ('"
+                            + this.datosBD.getTabla().getAtributoLlave().getTipo() + "'," + this.datosBD.getTabla().getAtributoLlave().getTamanio() + ",'" + this.datosBD.getTabla().getAtributoLlave().getNombre() + "',"
+                            + idFragmento + ",0,0,1,null)");
+                }
+                xamanaAcc.desconectar();
             }
             return true;
         } catch (Exception e) {
@@ -434,7 +472,50 @@ public class Fragmentador {
                     return false;
                 }
             }
-            //Registrar datos en xamana
+            //Nota: el registro en xamana (tabla Fragmento/Atributo) ya NO se
+            //hace aquí. Se movió a registrarEnXamanaMongo(), que el llamador
+            //(Vigilante) invoca solo después de verificar TODOS los fragmentos
+            //del esquema, para no registrar ninguno si alguno falla.
+
+            //Eliminar atributos en tabla original
+            //Pendiente: primero eliminar relaciones de la tabla (foraneas)
+            if (accOrigen.conectar()) {
+                MongoDatabase dbOrigen = accOrigen.getMongoClient().getDatabase(accOrigen.getNombd());
+                MongoCollection<Document> docOrigen = dbOrigen.getCollection(this.sTablaOrigen);
+                for (Atributo b : this.getAtts()) {
+                    //No eliminar PK
+                    if (!b.isPk()) {
+                        docOrigen.updateMany(new Document(), unset(b.getNombre()));
+                        System.out.println(b.getNombre() + ": Atributo eliminado de la tabla original");
+                    }
+                }
+                accOrigen.desconectar();
+            }
+            //solicitar actualización de fragmentos en el servidor destino (socket)
+            //TEMPORAL: COMENTADO DESTINO PORQUE NO ESTA EN EJECUCIÓN VIGILANTE FRAGMENTADOR EN DESTINO (CONNECTION REFUSED)
+
+            //Socket socket = new Socket(accDestino.ip, 5000);
+            Socket socket2 = new Socket(accOrigen.ip, 5000);
+            //new DataOutputStream(socket.getOutputStream()).writeBoolean(true);
+            new DataOutputStream(socket2.getOutputStream()).writeBoolean(true);
+            //socket.close();
+            socket2.close();
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /**
+     * Registra en la base de XAMANA (tablas Fragmento/Atributo) el fragmento
+     * MongoDB ya copiado y verificado. Se llama por separado de
+     * generarFragmentoMongo(), después de confirmar que TODOS los fragmentos
+     * del esquema completo se verificaron (ver Vigilante.java).
+     */
+    boolean registrarEnXamanaMongo() {
+        AccesoDatosMG accDestino = (AccesoDatosMG) this.destino;
+        try {
             System.out.println("registra en xamana");
             xamanaAcc = new AccesoDatosMy();
             String idFragmento = "";
@@ -477,33 +558,27 @@ public class Fragmentador {
                 }
                 xamanaAcc.desconectar();
             }
-
-            //Eliminar atributos en tabla original
-            //Pendiente: primero eliminar relaciones de la tabla (foraneas)
-            if (accOrigen.conectar()) {
-                MongoDatabase dbOrigen = accOrigen.getMongoClient().getDatabase(accOrigen.getNombd());
-                MongoCollection<Document> docOrigen = dbOrigen.getCollection(this.sTablaOrigen);
-                for (Atributo b : this.getAtts()) {
-                    //No eliminar PK
-                    if (!b.isPk()) {
-                        docOrigen.updateMany(new Document(), unset(b.getNombre()));
-                        System.out.println(b.getNombre() + ": Atributo eliminado de la tabla original");
-                    }
-                }
-                accOrigen.desconectar();
-            }
-            //solicitar actualización de fragmentos en el servidor destino (socket)
-            //TEMPORAL: COMENTADO DESTINO PORQUE NO ESTA EN EJECUCIÓN VIGILANTE FRAGMENTADOR EN DESTINO (CONNECTION REFUSED)
-            
-            //Socket socket = new Socket(accDestino.ip, 5000);
-            Socket socket2 = new Socket(accOrigen.ip, 5000);
-            //new DataOutputStream(socket.getOutputStream()).writeBoolean(true);
-            new DataOutputStream(socket2.getOutputStream()).writeBoolean(true);
-            //socket.close();
-            socket2.close();
             return true;
         } catch (Exception e) {
             e.printStackTrace();
+            return false;
+        }
+    }
+
+    /**
+     * Registra en XAMANA el fragmento que corresponda según el tipo de BD
+     * (dispatcher análogo a generarFragmentos()). Debe llamarse solo después
+     * de confirmar que TODOS los fragmentos del esquema se verificaron.
+     */
+    public boolean registrarEnXamana() {
+        if (this.datosBD.getTipoBD().compareTo("a") == 0) {
+            return registrarEnXamanaMySQL();
+        } else if (this.datosBD.getTipoBD().compareTo("b") == 0 || this.datosBD.getTipoBD().compareTo("c") == 0) {
+            return registrarEnXamanaPost();
+        } else if (this.datosBD.getTipoBD().compareTo("d") == 0) {
+            return registrarEnXamanaMongo();
+        } else {
+            System.out.println("No es un tipo de BD válido");
             return false;
         }
     }

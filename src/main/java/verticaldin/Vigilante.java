@@ -367,6 +367,11 @@ public class Vigilante {
                             //no se debe refragmentar,
                             //si es fragmento de la tabla original, si se debe fragmentar
                             System.out.println("-------------------------NUEVO ESQUEMA---------------------");
+                            //Fase 1: copiar y verificar TODOS los fragmentos del esquema,
+                            //sin registrar nada en xamana todavía.
+                            ArrayList<Fragmentador> fragmentadoresOk = new ArrayList<>();
+                            ArrayList<TablaCosto> tcsOk = new ArrayList<>();
+                            boolean todosVerificados = true;
                             for (TablaCosto tc : nuevoEsquema) {
                                 System.out.println(tc.getNombre() + "\t" + tc.getSitio() + "\t" + tc.getAtributosxComa() + "\t" + tc.getCosto());
                                 if (f.isFragmentoTabla()) {
@@ -376,14 +381,15 @@ public class Vigilante {
                                     AccesoDatosMy destino = new AccesoDatosMy(tc.getSitio() + ":" + conexionDestino.getPuerto(), conexionDestino.getBasedatos(), conexionDestino.getUsuario(), conexionDestino.getPassword());
                                     int nFragmento = Integer.parseInt(tc.getNombre().substring(tc.getNombre().lastIndexOf("f") + 1, tc.getNombre().length()));
                                     Fragmentador fragmentador = new Fragmentador(origen, destino, tc.getArrAtri(), this.datosBD, nFragmento, false, 0, tc.getCosto(), f.getNombre());
-                                    fragmentador.generarFragmentos();
+                                    boolean verificado = fragmentador.generarFragmentos();
                                     System.out.println(">>>>>>>>>>Generado<<<<<<<<<<<");
-                                    //eliminar atributos del modelo despues de fragmentar 
-                                    for (Atributo a : tc.getArrAtri()) {
-                                        if (!a.isPk()) {
-                                            this.datosBD.getTabla().getAtributos().removeIf(n -> (n.getIdAtributo().compareTo(a.getIdAtributo()) == 0));
-                                            this.datosBD.getTabla().getTablaFragmento().getAtributos().removeIf(n -> (n.getIdAtributo().compareTo(a.getIdAtributo()) == 0));
-                                        }
+                                    if (!verificado) {
+                                        todosVerificados = false;
+                                        System.out.println("ERROR DE VERIFICACION: " + f.getNombre() + " no se verificó. "
+                                                + "No se registrará NINGÚN fragmento de este esquema en xamana.");
+                                    } else {
+                                        fragmentadoresOk.add(fragmentador);
+                                        tcsOk.add(tc);
                                     }
                                 } else {
                                     if (tc.getSitio().compareTo(this.miIP) == 0 && (f.getAtributos().size()) <= 2) {
@@ -400,12 +406,38 @@ public class Vigilante {
                                         boolean verificado = fragmentador.generarFragmentos();
                                         System.out.println(">>>>>>>>>>Generado<<<<<<<<<<<");
                                         if (!verificado) {
-                                            System.out.println("ERROR DE VERIFICACION: no se borra el fragmento original " + f.getNombre()
-                                                    + " porque la copia al destino no se verificó. Queda tal como está para revisarlo.");
-                                        } else if ((f.getAtributos().size()) == tc.getArrAtri().size()) {
-                                            //borrar fragmento original (reasignación)
-                                            fragmentador.eliminarOrigenMySQL(f.getId_fragmento());
+                                            todosVerificados = false;
+                                            System.out.println("ERROR DE VERIFICACION: " + f.getNombre() + " no se verificó. "
+                                                    + "No se registrará NINGÚN fragmento de este esquema en xamana.");
+                                        } else {
+                                            fragmentadoresOk.add(fragmentador);
+                                            tcsOk.add(tc);
                                         }
+                                    }
+                                }
+                            }
+                            //Fase 2: registrar en xamana solo si TODOS los fragmentos
+                            //procesados se verificaron; si alguno falló, no se registra
+                            //ninguno (queda para revisar manualmente).
+                            if (!todosVerificados) {
+                                System.out.println("ERROR DE VERIFICACION: al menos un fragmento del esquema de " + f.getNombre()
+                                        + " no se verificó. No se registra ningún fragmento de este esquema en xamana.");
+                            } else {
+                                for (int i = 0; i < fragmentadoresOk.size(); i++) {
+                                    Fragmentador fragmentador = fragmentadoresOk.get(i);
+                                    TablaCosto tc = tcsOk.get(i);
+                                    fragmentador.registrarEnXamana();
+                                    if (f.isFragmentoTabla()) {
+                                        //eliminar atributos del modelo despues de fragmentar
+                                        for (Atributo a : tc.getArrAtri()) {
+                                            if (!a.isPk()) {
+                                                this.datosBD.getTabla().getAtributos().removeIf(n -> (n.getIdAtributo().compareTo(a.getIdAtributo()) == 0));
+                                                this.datosBD.getTabla().getTablaFragmento().getAtributos().removeIf(n -> (n.getIdAtributo().compareTo(a.getIdAtributo()) == 0));
+                                            }
+                                        }
+                                    } else if ((f.getAtributos().size()) == tc.getArrAtri().size()) {
+                                        //borrar fragmento original (reasignación)
+                                        fragmentador.eliminarOrigenMySQL(f.getId_fragmento());
                                     }
                                 }
                             }
@@ -1052,6 +1084,11 @@ public class Vigilante {
                             //no se debe refragmentar,
                             //si es fragmento de la tabla original, si se debe fragmentar
                             System.out.println("-------------------------NUEVO ESQUEMA---------------------");
+                            //Fase 1: copiar y verificar TODOS los fragmentos del esquema,
+                            //sin registrar nada en xamana todavía.
+                            ArrayList<Fragmentador> fragmentadoresOk = new ArrayList<>();
+                            ArrayList<TablaCosto> tcsOk = new ArrayList<>();
+                            boolean todosVerificados = true;
                             for (TablaCosto tc : nuevoEsquema) {
                                 System.out.println(tc.getNombre() + "\t" + tc.getSitio() + "\t" + tc.getAtributosxComa() + "\t" + tc.getCosto());
                                 if (f.isFragmentoTabla()) {
@@ -1061,14 +1098,15 @@ public class Vigilante {
                                     AccesoDatosPG destino = new AccesoDatosPG(tc.getSitio() + ":" + conexionDestino.getPuerto(), conexionDestino.getBasedatos(), conexionDestino.getUsuario(), conexionDestino.getPassword());
                                     int nFragmento = Integer.parseInt(tc.getNombre().substring(tc.getNombre().lastIndexOf("f") + 1, tc.getNombre().length()));
                                     Fragmentador fragmentador = new Fragmentador(origen, destino, tc.getArrAtri(), this.datosBD, nFragmento, false, 0, tc.getCosto(), f.getNombre());
-                                    fragmentador.generarFragmentos();
+                                    boolean verificado = fragmentador.generarFragmentos();
                                     System.out.println(">>>>>>>>>>Generado<<<<<<<<<<<");
-                                    //eliminar atributos del modelo despues de fragmentar 
-                                    for (Atributo a : tc.getArrAtri()) {
-                                        if (!a.isPk()) {
-                                            this.datosBD.getTabla().getAtributos().removeIf(n -> (n.getIdAtributo().compareTo(a.getIdAtributo()) == 0));
-                                            this.datosBD.getTabla().getTablaFragmento().getAtributos().removeIf(n -> (n.getIdAtributo().compareTo(a.getIdAtributo()) == 0));
-                                        }
+                                    if (!verificado) {
+                                        todosVerificados = false;
+                                        System.out.println("ERROR DE VERIFICACION: " + f.getNombre() + " no se verificó. "
+                                                + "No se registrará NINGÚN fragmento de este esquema en xamana.");
+                                    } else {
+                                        fragmentadoresOk.add(fragmentador);
+                                        tcsOk.add(tc);
                                     }
                                 } else {
                                     if (tc.getSitio().compareTo(this.miIP) == 0 && (f.getAtributos().size()) <= 2) {
@@ -1085,12 +1123,38 @@ public class Vigilante {
                                         boolean verificado = fragmentador.generarFragmentos();
                                         System.out.println(">>>>>>>>>>Generado<<<<<<<<<<<");
                                         if (!verificado) {
-                                            System.out.println("ERROR DE VERIFICACION: no se borra el fragmento original " + f.getNombre()
-                                                    + " porque la copia al destino no se verificó. Queda tal como está para revisarlo.");
-                                        } else if ((f.getAtributos().size()) == tc.getArrAtri().size()) {
-                                            //borrar fragmento original (reasignación)
-                                            fragmentador.eliminarOrigenPost(f.getId_fragmento());
+                                            todosVerificados = false;
+                                            System.out.println("ERROR DE VERIFICACION: " + f.getNombre() + " no se verificó. "
+                                                    + "No se registrará NINGÚN fragmento de este esquema en xamana.");
+                                        } else {
+                                            fragmentadoresOk.add(fragmentador);
+                                            tcsOk.add(tc);
                                         }
+                                    }
+                                }
+                            }
+                            //Fase 2: registrar en xamana solo si TODOS los fragmentos
+                            //procesados se verificaron; si alguno falló, no se registra
+                            //ninguno (queda para revisar manualmente).
+                            if (!todosVerificados) {
+                                System.out.println("ERROR DE VERIFICACION: al menos un fragmento del esquema de " + f.getNombre()
+                                        + " no se verificó. No se registra ningún fragmento de este esquema en xamana.");
+                            } else {
+                                for (int i = 0; i < fragmentadoresOk.size(); i++) {
+                                    Fragmentador fragmentador = fragmentadoresOk.get(i);
+                                    TablaCosto tc = tcsOk.get(i);
+                                    fragmentador.registrarEnXamana();
+                                    if (f.isFragmentoTabla()) {
+                                        //eliminar atributos del modelo despues de fragmentar
+                                        for (Atributo a : tc.getArrAtri()) {
+                                            if (!a.isPk()) {
+                                                this.datosBD.getTabla().getAtributos().removeIf(n -> (n.getIdAtributo().compareTo(a.getIdAtributo()) == 0));
+                                                this.datosBD.getTabla().getTablaFragmento().getAtributos().removeIf(n -> (n.getIdAtributo().compareTo(a.getIdAtributo()) == 0));
+                                            }
+                                        }
+                                    } else if ((f.getAtributos().size()) == tc.getArrAtri().size()) {
+                                        //borrar fragmento original (reasignación)
+                                        fragmentador.eliminarOrigenPost(f.getId_fragmento());
                                     }
                                 }
                             }
@@ -1347,6 +1411,11 @@ public class Vigilante {
                                     System.out.println(tc.getNombre() + "\t" + tc.getSitio() + "\t" + tc.getAtributosxComa() + "\t" + tc.getCosto());
                                 }
                             }
+                            //Fase 1: copiar y verificar TODOS los fragmentos del esquema,
+                            //sin registrar nada en xamana todavía.
+                            ArrayList<Fragmentador> fragmentadoresOk = new ArrayList<>();
+                            ArrayList<TablaCosto> tcsOk = new ArrayList<>();
+                            boolean todosVerificados = true;
                             for (TablaCosto tc : nuevoEsquema) {
                                 if (f.isFragmentoTabla()) {
                                     SitioConexion conexionOrigen = conexionSitio(this.miIP);
@@ -1355,14 +1424,15 @@ public class Vigilante {
                                     AccesoDatosMG destino = new AccesoDatosMG(tc.getSitio() + ":" + conexionDestino.getPuerto(), conexionDestino.getBasedatos(), tc.getNombre(), conexionDestino.getUsuario(), conexionDestino.getPassword());
                                     int nFragmento = Integer.parseInt(tc.getNombre().substring(tc.getNombre().lastIndexOf("f") + 1, tc.getNombre().length()));
                                     Fragmentador fragmentador = new Fragmentador(origen, destino, tc.getArrAtri(), this.datosBD, nFragmento, false, 0, tc.getCosto(), f.getNombre());
-                                    fragmentador.generarFragmentos();
+                                    boolean verificado = fragmentador.generarFragmentos();
                                     System.out.println(">>>>>>>>>>Generado<<<<<<<<<<<");
-                                    //eliminar atributos del modelo despues de fragmentar 
-                                    for (Atributo a : tc.getArrAtri()) {
-                                        if (!a.isPk()) {
-                                            this.datosBD.getTabla().getAtributos().removeIf(n -> (n.getIdAtributo().compareTo(a.getIdAtributo()) == 0));
-                                            this.datosBD.getTabla().getTablaFragmento().getAtributos().removeIf(n -> (n.getIdAtributo().compareTo(a.getIdAtributo()) == 0));
-                                        }
+                                    if (!verificado) {
+                                        todosVerificados = false;
+                                        System.out.println("ERROR DE VERIFICACION: " + f.getNombre() + " no se verificó. "
+                                                + "No se registrará NINGÚN fragmento de este esquema en xamana.");
+                                    } else {
+                                        fragmentadoresOk.add(fragmentador);
+                                        tcsOk.add(tc);
                                     }
                                 } else {
                                     if (tc.getSitio().compareTo(this.miIP) == 0 && (f.getAtributos().size()) <= 2) {
@@ -1379,12 +1449,38 @@ public class Vigilante {
                                         boolean verificado = fragmentador.generarFragmentos();
                                         System.out.println(">>>>>>>>>>Generado<<<<<<<<<<<");
                                         if (!verificado) {
-                                            System.out.println("ERROR DE VERIFICACION: no se borra el fragmento original " + f.getNombre()
-                                                    + " porque la copia al destino no se verificó. Queda tal como está para revisarlo.");
-                                        } else if ((f.getAtributos().size()) == tc.getArrAtri().size()) {
-                                            //borrar fragmento original (reasignación)
-                                            fragmentador.eliminarOrigenMongo(f.getId_fragmento());
+                                            todosVerificados = false;
+                                            System.out.println("ERROR DE VERIFICACION: " + f.getNombre() + " no se verificó. "
+                                                    + "No se registrará NINGÚN fragmento de este esquema en xamana.");
+                                        } else {
+                                            fragmentadoresOk.add(fragmentador);
+                                            tcsOk.add(tc);
                                         }
+                                    }
+                                }
+                            }
+                            //Fase 2: registrar en xamana solo si TODOS los fragmentos
+                            //procesados se verificaron; si alguno falló, no se registra
+                            //ninguno (queda para revisar manualmente).
+                            if (!todosVerificados) {
+                                System.out.println("ERROR DE VERIFICACION: al menos un fragmento del esquema de " + f.getNombre()
+                                        + " no se verificó. No se registra ningún fragmento de este esquema en xamana.");
+                            } else {
+                                for (int i = 0; i < fragmentadoresOk.size(); i++) {
+                                    Fragmentador fragmentador = fragmentadoresOk.get(i);
+                                    TablaCosto tc = tcsOk.get(i);
+                                    fragmentador.registrarEnXamana();
+                                    if (f.isFragmentoTabla()) {
+                                        //eliminar atributos del modelo despues de fragmentar
+                                        for (Atributo a : tc.getArrAtri()) {
+                                            if (!a.isPk()) {
+                                                this.datosBD.getTabla().getAtributos().removeIf(n -> (n.getIdAtributo().compareTo(a.getIdAtributo()) == 0));
+                                                this.datosBD.getTabla().getTablaFragmento().getAtributos().removeIf(n -> (n.getIdAtributo().compareTo(a.getIdAtributo()) == 0));
+                                            }
+                                        }
+                                    } else if ((f.getAtributos().size()) == tc.getArrAtri().size()) {
+                                        //borrar fragmento original (reasignación)
+                                        fragmentador.eliminarOrigenMongo(f.getId_fragmento());
                                     }
                                 }
                             }
