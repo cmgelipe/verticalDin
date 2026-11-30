@@ -397,9 +397,12 @@ public class Vigilante {
                                         AccesoDatosMy destino = new AccesoDatosMy(tc.getSitio() + ":" + conexionDestino.getPuerto(), conexionDestino.getBasedatos(), conexionDestino.getUsuario(), conexionDestino.getPassword());
                                         int nFragmento = Integer.parseInt(tc.getNombre().substring(tc.getNombre().lastIndexOf("f") + 1, tc.getNombre().length()));
                                         Fragmentador fragmentador = new Fragmentador(origen, destino, tc.getArrAtri(), this.datosBD, nFragmento, false, 0, tc.getCosto(), f.getNombre());
-                                        fragmentador.generarFragmentos();
+                                        boolean verificado = fragmentador.generarFragmentos();
                                         System.out.println(">>>>>>>>>>Generado<<<<<<<<<<<");
-                                        if ((f.getAtributos().size()) == tc.getArrAtri().size()) {
+                                        if (!verificado) {
+                                            System.out.println("ERROR DE VERIFICACION: no se borra el fragmento original " + f.getNombre()
+                                                    + " porque la copia al destino no se verificó. Queda tal como está para revisarlo.");
+                                        } else if ((f.getAtributos().size()) == tc.getArrAtri().size()) {
                                             //borrar fragmento original (reasignación)
                                             fragmentador.eliminarOrigenMySQL(f.getId_fragmento());
                                         }
@@ -1079,9 +1082,12 @@ public class Vigilante {
                                         AccesoDatosPG destino = new AccesoDatosPG(tc.getSitio() + ":" + conexionDestino.getPuerto(), conexionDestino.getBasedatos(), conexionDestino.getUsuario(), conexionDestino.getPassword());
                                         int nFragmento = Integer.parseInt(tc.getNombre().substring(tc.getNombre().lastIndexOf("f") + 1, tc.getNombre().length()));
                                         Fragmentador fragmentador = new Fragmentador(origen, destino, tc.getArrAtri(), this.datosBD, nFragmento, false, 0, tc.getCosto(), f.getNombre());
-                                        fragmentador.generarFragmentos();
+                                        boolean verificado = fragmentador.generarFragmentos();
                                         System.out.println(">>>>>>>>>>Generado<<<<<<<<<<<");
-                                        if ((f.getAtributos().size()) == tc.getArrAtri().size()) {
+                                        if (!verificado) {
+                                            System.out.println("ERROR DE VERIFICACION: no se borra el fragmento original " + f.getNombre()
+                                                    + " porque la copia al destino no se verificó. Queda tal como está para revisarlo.");
+                                        } else if ((f.getAtributos().size()) == tc.getArrAtri().size()) {
                                             //borrar fragmento original (reasignación)
                                             fragmentador.eliminarOrigenPost(f.getId_fragmento());
                                         }
@@ -1370,9 +1376,12 @@ public class Vigilante {
                                         AccesoDatosMG destino = new AccesoDatosMG(tc.getSitio() + ":" + conexionDestino.getPuerto(), conexionDestino.getBasedatos(), tc.getNombre(), conexionDestino.getUsuario(), conexionDestino.getPassword());
                                         int nFragmento = Integer.parseInt(tc.getNombre().substring(tc.getNombre().lastIndexOf("f") + 1, tc.getNombre().length()));
                                         Fragmentador fragmentador = new Fragmentador(origen, destino, tc.getArrAtri(), this.datosBD, nFragmento, false, 0, tc.getCosto(), f.getNombre());
-                                        fragmentador.generarFragmentos();
+                                        boolean verificado = fragmentador.generarFragmentos();
                                         System.out.println(">>>>>>>>>>Generado<<<<<<<<<<<");
-                                        if ((f.getAtributos().size()) == tc.getArrAtri().size()) {
+                                        if (!verificado) {
+                                            System.out.println("ERROR DE VERIFICACION: no se borra el fragmento original " + f.getNombre()
+                                                    + " porque la copia al destino no se verificó. Queda tal como está para revisarlo.");
+                                        } else if ((f.getAtributos().size()) == tc.getArrAtri().size()) {
                                             //borrar fragmento original (reasignación)
                                             fragmentador.eliminarOrigenMongo(f.getId_fragmento());
                                         }

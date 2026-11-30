@@ -65,15 +65,15 @@ public class Fragmentador {
 
     public boolean generarFragmentos() {
         if (this.datosBD.getTipoBD().compareTo("a") == 0) {
-            generarFragmentoMySQL();
+            return generarFragmentoMySQL();
         } else if (this.datosBD.getTipoBD().compareTo("b") == 0 || this.datosBD.getTipoBD().compareTo("c") == 0) {
-            generarFragmentoPost();
+            return generarFragmentoPost();
         } else if (this.datosBD.getTipoBD().compareTo("d") == 0) {
-            generarFragmentoMongo();
+            return generarFragmentoMongo();
         } else {
             System.out.println("No es un tipo de BD válido");
+            return false;
         }
-        return true;
     }
 
     /**
@@ -118,7 +118,7 @@ public class Fragmentador {
         this.atts = atts;
     }
 
-    private void generarFragmentoMySQL() {
+    private boolean generarFragmentoMySQL() {
         AccesoDatosMy accOrigen = (AccesoDatosMy) this.origen;
         AccesoDatosMy accDestino = (AccesoDatosMy) this.destino;
         try {
@@ -164,6 +164,22 @@ public class Fragmentador {
 
                     }
                     accDestino.desconectar();
+                }
+
+                //Verificación: el fragmento en destino debe tener tantas
+                //filas como las leídas del origen, antes de registrar el
+                //esquema nuevo en xamana y de borrar columnas del origen.
+                ArrayList nDestino = null;
+                if (accDestino.conectar()) {
+                    nDestino = accDestino.ejecutarConsulta("select count(*) from " + this.sTablaOrigen + "_f" + this.nFragmento);
+                    accDestino.desconectar();
+                }
+                int numDestino = this.isNullorEmpty(nDestino) ? -1 : ((Double) Double.parseDouble("" + ((ArrayList) nDestino.get(0)).get(0))).intValue();
+                if (numDestino != arr.size()) {
+                    System.out.println("ERROR DE VERIFICACION: fragmento " + this.sTablaOrigen + "_f" + this.nFragmento
+                            + " tiene " + numDestino + " filas en destino, pero se leyeron " + arr.size() + " filas del origen. "
+                            + "No se registra el esquema en xamana ni se borran columnas del origen.");
+                    return false;
                 }
 
                 //Registrar datos en xamana
@@ -230,13 +246,14 @@ public class Fragmentador {
                 socket.close();
                 socket2.close();
             }
-
+            return true;
         } catch (Exception e) {
             e.printStackTrace();
+            return false;
         }
     }
 
-    private void generarFragmentoPost() {
+    private boolean generarFragmentoPost() {
         AccesoDatosPG accOrigen = (AccesoDatosPG) this.origen;
         AccesoDatosPG accDestino = (AccesoDatosPG) this.destino;
         try {
@@ -294,6 +311,23 @@ public class Fragmentador {
                     }
                     accDestino.desconectar();
                 }
+
+                //Verificación: el fragmento en destino debe tener tantas
+                //filas como las leídas del origen, antes de registrar el
+                //esquema nuevo en xamana y de borrar columnas del origen.
+                ArrayList nDestinoPost = null;
+                if (accDestino.conectar()) {
+                    nDestinoPost = accDestino.ejecutarConsulta("select count(*) from " + this.sTablaOrigen + "_f" + this.nFragmento);
+                    accDestino.desconectar();
+                }
+                int numDestinoPost = this.isNullorEmpty(nDestinoPost) ? -1 : ((Double) Double.parseDouble("" + ((ArrayList) nDestinoPost.get(0)).get(0))).intValue();
+                if (numDestinoPost != arr.size()) {
+                    System.out.println("ERROR DE VERIFICACION: fragmento " + this.sTablaOrigen + "_f" + this.nFragmento
+                            + " tiene " + numDestinoPost + " filas en destino, pero se leyeron " + arr.size() + " filas del origen. "
+                            + "No se registra el esquema en xamana ni se borran columnas del origen.");
+                    return false;
+                }
+
                 //Registrar datos en xamana
                 System.out.println("registra en xamana");
                 xamanaAcc = new AccesoDatosMy();
@@ -358,13 +392,14 @@ public class Fragmentador {
                 socket.close();
                 socket2.close();
             }
-
+            return true;
         } catch (Exception e) {
             e.printStackTrace();
+            return false;
         }
     }
 
-    private void generarFragmentoMongo() {
+    private boolean generarFragmentoMongo() {
         AccesoDatosMG accOrigen = (AccesoDatosMG) this.origen;
         AccesoDatosMG accDestino = (AccesoDatosMG) this.destino;
         try {
@@ -382,8 +417,21 @@ public class Fragmentador {
                 this.atts.forEach(x -> nombresAtt.add(x.getNombre()));
                 Bson proyeccion = Projections.fields(Projections.include(nombresAtt));
                 MongoCursor<Document> resultado = docOrigen.find().projection(proyeccion).iterator();
+                long nDocCopiados = 0;
                 while (resultado.hasNext()) {
                     docDestino.insertOne(resultado.next());
+                    nDocCopiados++;
+                }
+
+                //Verificación: el fragmento en destino debe tener tantos
+                //documentos como el origen, antes de registrar el esquema
+                //nuevo en xamana y de borrar atributos del origen.
+                long nDocOrigen = docOrigen.countDocuments();
+                if (nDocCopiados != nDocOrigen) {
+                    System.out.println("ERROR DE VERIFICACION: fragmento " + this.sTablaOrigen + "_f" + this.nFragmento
+                            + " tiene " + nDocCopiados + " documentos copiados, pero el origen tiene " + nDocOrigen + ". "
+                            + "No se registra el esquema en xamana ni se borran atributos del origen.");
+                    return false;
                 }
             }
             //Registrar datos en xamana
@@ -453,9 +501,10 @@ public class Fragmentador {
             new DataOutputStream(socket2.getOutputStream()).writeBoolean(true);
             //socket.close();
             socket2.close();
-
+            return true;
         } catch (Exception e) {
             e.printStackTrace();
+            return false;
         }
     }
 
