@@ -428,6 +428,9 @@ public class Vigilante {
                                     TablaCosto tc = tcsOk.get(i);
                                     fragmentador.registrarEnXamana();
                                     if (f.isFragmentoTabla()) {
+                                        //Fase 3: borrar los datos de origen (DROP COLUMN/unset)
+                                        //ya con el fragmento registrado en xamana.
+                                        fragmentador.eliminarAtributosOrigen();
                                         //eliminar atributos del modelo despues de fragmentar
                                         for (Atributo a : tc.getArrAtri()) {
                                             if (!a.isPk()) {
@@ -1145,6 +1148,9 @@ public class Vigilante {
                                     TablaCosto tc = tcsOk.get(i);
                                     fragmentador.registrarEnXamana();
                                     if (f.isFragmentoTabla()) {
+                                        //Fase 3: borrar los datos de origen (DROP COLUMN/unset)
+                                        //ya con el fragmento registrado en xamana.
+                                        fragmentador.eliminarAtributosOrigen();
                                         //eliminar atributos del modelo despues de fragmentar
                                         for (Atributo a : tc.getArrAtri()) {
                                             if (!a.isPk()) {
@@ -1471,6 +1477,9 @@ public class Vigilante {
                                     TablaCosto tc = tcsOk.get(i);
                                     fragmentador.registrarEnXamana();
                                     if (f.isFragmentoTabla()) {
+                                        //Fase 3: borrar los datos de origen (DROP COLUMN/unset)
+                                        //ya con el fragmento registrado en xamana.
+                                        fragmentador.eliminarAtributosOrigen();
                                         //eliminar atributos del modelo despues de fragmentar
                                         for (Atributo a : tc.getArrAtri()) {
                                             if (!a.isPk()) {

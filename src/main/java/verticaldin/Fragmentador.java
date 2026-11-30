@@ -39,6 +39,10 @@ public class Fragmentador {
     double noperaciones;
     double ndesempenio;
     String sTablaOrigen;
+    //true si la copia+verificación de este fragmento llegó a ejecutarse
+    //(hubo datos que copiar); controla si eliminarAtributosOrigen() debe
+    //borrar algo del origen, igual que antes hacía el bloque "if (!isNullorEmpty(arr))".
+    private boolean huboCopia = false;
 
     public Fragmentador(AccesoDatos origen, AccesoDatos destino, ArrayList<Atributo> atts, BD datosBD, int nFragmento, boolean CBIR, String nombreTablaOrigen) {
         this.setOrigen(origen);
@@ -182,35 +186,54 @@ public class Fragmentador {
                     return false;
                 }
 
-                //Nota: el registro en xamana (tabla Fragmento/Atributo) ya NO se
-                //hace aquí. Se movió a registrarEnXamanaMySQL(), que el llamador
-                //(Vigilante) invoca solo después de verificar TODOS los fragmentos
-                //del esquema, para no registrar ninguno si alguno falla.
-
-                //Eliminar atributos en tabla original
-                //Pendiente: primero eliminar relaciones de la tabla (foraneas)
-                if (accOrigen.conectar()) {
-                    for (Atributo b : this.getAtts()) {
-                        //No eliminar PK
-                        if (!b.isPk()) {
-                            accOrigen.ejecutarComando("alter table " + this.sTablaOrigen + " drop column " + b.getNombre());
-                            System.out.println(b.getNombre() + ": Atributo eliminado de la tabla original");
-                        }
-                    }
-                    accOrigen.desconectar();
-                }
-                //solicitar actualización de fragmentos en el servidor destino (socket)
-                Socket socket = new Socket(accDestino.ip, 5000);
-                Socket socket2 = new Socket(accOrigen.ip, 5000);
-                new DataOutputStream(socket.getOutputStream()).writeBoolean(true);
-                new DataOutputStream(socket2.getOutputStream()).writeBoolean(true);
-                socket.close();
-                socket2.close();
+                //Nota: el registro en xamana (tabla Fragmento/Atributo) y el
+                //borrado de columnas del origen ya NO se hacen aquí. Se
+                //movieron a registrarEnXamanaMySQL()/eliminarAtributosOrigenMySQL(),
+                //que el llamador (Vigilante) invoca solo después de verificar
+                //TODOS los fragmentos del esquema, para no registrar ni
+                //borrar nada si alguno falla.
+                this.huboCopia = true;
             }
             return true;
         } catch (Exception e) {
             e.printStackTrace();
             return false;
+        }
+    }
+
+    /**
+     * Borra las columnas ya migradas de la tabla original MySQL. Se llama
+     * por separado de generarFragmentoMySQL(), después de registrarEnXamana()
+     * para TODOS los fragmentos del esquema (ver Vigilante.java).
+     */
+    void eliminarAtributosOrigenMySQL() {
+        if (!this.huboCopia) {
+            return;
+        }
+        AccesoDatosMy accOrigen = (AccesoDatosMy) this.origen;
+        AccesoDatosMy accDestino = (AccesoDatosMy) this.destino;
+        try {
+            //Eliminar atributos en tabla original
+            //Pendiente: primero eliminar relaciones de la tabla (foraneas)
+            if (accOrigen.conectar()) {
+                for (Atributo b : this.getAtts()) {
+                    //No eliminar PK
+                    if (!b.isPk()) {
+                        accOrigen.ejecutarComando("alter table " + this.sTablaOrigen + " drop column " + b.getNombre());
+                        System.out.println(b.getNombre() + ": Atributo eliminado de la tabla original");
+                    }
+                }
+                accOrigen.desconectar();
+            }
+            //solicitar actualización de fragmentos en el servidor destino (socket)
+            Socket socket = new Socket(accDestino.ip, 5000);
+            Socket socket2 = new Socket(accOrigen.ip, 5000);
+            new DataOutputStream(socket.getOutputStream()).writeBoolean(true);
+            new DataOutputStream(socket2.getOutputStream()).writeBoolean(true);
+            socket.close();
+            socket2.close();
+        } catch (Exception e) {
+            e.printStackTrace();
         }
     }
 
@@ -347,35 +370,54 @@ public class Fragmentador {
                     return false;
                 }
 
-                //Nota: el registro en xamana (tabla Fragmento/Atributo) ya NO se
-                //hace aquí. Se movió a registrarEnXamanaPost(), que el llamador
-                //(Vigilante) invoca solo después de verificar TODOS los fragmentos
-                //del esquema, para no registrar ninguno si alguno falla.
-
-                //Eliminar atributos en tabla original
-                //Pendiente: primero eliminar relaciones de la tabla (foraneas)
-                if (accOrigen.conectar()) {
-                    for (Atributo b : this.getAtts()) {
-                        //No eliminar PK
-                        if (!b.isPk()) {
-                            accOrigen.ejecutarComando("alter table " + this.sTablaOrigen + " drop column " + b.getNombre());
-                            System.out.println(b.getNombre() + ": Atributo eliminado de la tabla original");
-                        }
-                    }
-                    accOrigen.desconectar();
-                }
-                //solicitar actualización de fragmentos en el servidor destino (socket)
-                Socket socket = new Socket(accDestino.ip, 5000);
-                Socket socket2 = new Socket(accOrigen.ip, 5000);
-                new DataOutputStream(socket.getOutputStream()).writeBoolean(true);
-                new DataOutputStream(socket2.getOutputStream()).writeBoolean(true);
-                socket.close();
-                socket2.close();
+                //Nota: el registro en xamana (tabla Fragmento/Atributo) y el
+                //borrado de columnas del origen ya NO se hacen aquí. Se
+                //movieron a registrarEnXamanaPost()/eliminarAtributosOrigenPost(),
+                //que el llamador (Vigilante) invoca solo después de verificar
+                //TODOS los fragmentos del esquema, para no registrar ni
+                //borrar nada si alguno falla.
+                this.huboCopia = true;
             }
             return true;
         } catch (Exception e) {
             e.printStackTrace();
             return false;
+        }
+    }
+
+    /**
+     * Borra las columnas ya migradas de la tabla original PostgreSQL/Postgres-XL.
+     * Se llama por separado de generarFragmentoPost(), después de
+     * registrarEnXamana() para TODOS los fragmentos del esquema (ver Vigilante.java).
+     */
+    void eliminarAtributosOrigenPost() {
+        if (!this.huboCopia) {
+            return;
+        }
+        AccesoDatosPG accOrigen = (AccesoDatosPG) this.origen;
+        AccesoDatosPG accDestino = (AccesoDatosPG) this.destino;
+        try {
+            //Eliminar atributos en tabla original
+            //Pendiente: primero eliminar relaciones de la tabla (foraneas)
+            if (accOrigen.conectar()) {
+                for (Atributo b : this.getAtts()) {
+                    //No eliminar PK
+                    if (!b.isPk()) {
+                        accOrigen.ejecutarComando("alter table " + this.sTablaOrigen + " drop column " + b.getNombre());
+                        System.out.println(b.getNombre() + ": Atributo eliminado de la tabla original");
+                    }
+                }
+                accOrigen.desconectar();
+            }
+            //solicitar actualización de fragmentos en el servidor destino (socket)
+            Socket socket = new Socket(accDestino.ip, 5000);
+            Socket socket2 = new Socket(accOrigen.ip, 5000);
+            new DataOutputStream(socket.getOutputStream()).writeBoolean(true);
+            new DataOutputStream(socket2.getOutputStream()).writeBoolean(true);
+            socket.close();
+            socket2.close();
+        } catch (Exception e) {
+            e.printStackTrace();
         }
     }
 
@@ -471,12 +513,32 @@ public class Fragmentador {
                             + "No se registra el esquema en xamana ni se borran atributos del origen.");
                     return false;
                 }
+                //Nota: el registro en xamana (tabla Fragmento/Atributo) y el
+                //unset de atributos del origen ya NO se hacen aquí. Se
+                //movieron a registrarEnXamanaMongo()/eliminarAtributosOrigenMongo(),
+                //que el llamador (Vigilante) invoca solo después de verificar
+                //TODOS los fragmentos del esquema, para no registrar ni
+                //borrar nada si alguno falla.
+                this.huboCopia = true;
             }
-            //Nota: el registro en xamana (tabla Fragmento/Atributo) ya NO se
-            //hace aquí. Se movió a registrarEnXamanaMongo(), que el llamador
-            //(Vigilante) invoca solo después de verificar TODOS los fragmentos
-            //del esquema, para no registrar ninguno si alguno falla.
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
 
+    /**
+     * Quita (unset) los atributos ya migrados de la colección original Mongo.
+     * Se llama por separado de generarFragmentoMongo(), después de
+     * registrarEnXamana() para TODOS los fragmentos del esquema (ver Vigilante.java).
+     */
+    void eliminarAtributosOrigenMongo() {
+        if (!this.huboCopia) {
+            return;
+        }
+        AccesoDatosMG accOrigen = (AccesoDatosMG) this.origen;
+        try {
             //Eliminar atributos en tabla original
             //Pendiente: primero eliminar relaciones de la tabla (foraneas)
             if (accOrigen.conectar()) {
@@ -500,10 +562,8 @@ public class Fragmentador {
             new DataOutputStream(socket2.getOutputStream()).writeBoolean(true);
             //socket.close();
             socket2.close();
-            return true;
         } catch (Exception e) {
             e.printStackTrace();
-            return false;
         }
     }
 
@@ -580,6 +640,25 @@ public class Fragmentador {
         } else {
             System.out.println("No es un tipo de BD válido");
             return false;
+        }
+    }
+
+    /**
+     * Borra los datos de origen (DROP COLUMN / unset) del fragmento ya
+     * copiado y verificado. Debe llamarse solo después de registrarEnXamana()
+     * para TODOS los fragmentos del esquema (ver Vigilante.java) — nunca
+     * antes, para no borrar origen de un fragmento mientras otro del mismo
+     * esquema todavía puede fallar su verificación.
+     */
+    public void eliminarAtributosOrigen() {
+        if (this.datosBD.getTipoBD().compareTo("a") == 0) {
+            eliminarAtributosOrigenMySQL();
+        } else if (this.datosBD.getTipoBD().compareTo("b") == 0 || this.datosBD.getTipoBD().compareTo("c") == 0) {
+            eliminarAtributosOrigenPost();
+        } else if (this.datosBD.getTipoBD().compareTo("d") == 0) {
+            eliminarAtributosOrigenMongo();
+        } else {
+            System.out.println("No es un tipo de BD válido");
         }
     }
 
